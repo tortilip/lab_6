@@ -6,6 +6,8 @@
 #include <GLFW/glfw3.h>
 
 #include "GpuProgram.h"
+#include "Model.h"
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -43,6 +45,7 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn) {
 
     float xoffset = xpos - lastX;
     float yoffset = lastY - ypos;
+
     lastX = xpos;
     lastY = ypos;
 
@@ -57,9 +60,11 @@ void mouse_callback(GLFWwindow* window, double xposIn, double yposIn) {
     if (pitch < -89.0f) pitch = -89.0f;
 
     glm::vec3 front;
+
     front.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
     front.y = sin(glm::radians(pitch));
     front.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+
     cameraFront = glm::normalize(front);
 }
 
@@ -78,28 +83,16 @@ void processInput(GLFWwindow* window) {
 
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
         cameraPosition += cameraSpeed * cameraFront;
+
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
         cameraPosition -= cameraSpeed * cameraFront;
+
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
         cameraPosition -= glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
+
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         cameraPosition += glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
 }
-
-float vertex[] = {
-    0.0f,  0.0f, 0.0f,
-    0.0f,  0.70f, 0.0f,
-    0.18f, 0.22f, 0.0f,
-    0.67f, 0.22f, 0.0f,
-    0.28f,-0.08f, 0.0f,
-    0.42f,-0.60f, 0.0f,
-    0.0f, -0.25f, 0.0f,
-   -0.42f,-0.60f, 0.0f,
-   -0.28f,-0.08f, 0.0f,
-   -0.67f, 0.22f, 0.0f,
-   -0.18f, 0.22f, 0.0f,
-    0.0f,  0.70f, 0.0f      
-};
 
 int main() {
     std::cout << "Hello World!" << std::endl;
@@ -109,12 +102,13 @@ int main() {
         return -1;
     }
 
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(512, 512, "My Library Demo", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "ASSIMP Model Demo", nullptr, nullptr);
+
     if (!window) {
         std::cerr << "ERROR: glfwCreateWindow failed" << std::endl;
         glfwTerminate();
@@ -124,32 +118,30 @@ int main() {
     glfwMakeContextCurrent(window);
 
     glewExperimental = GL_TRUE;
+
     GLenum ret = glewInit();
+
     if (ret != GLEW_OK) {
         std::cerr << "GLEW ERROR: " << glewGetErrorString(ret) << std::endl;
         glfwTerminate();
         return -3;
     }
 
-    glViewport(0, 0, 512, 512);
+    glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
 
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
     glfwSetCursorPosCallback(window, mouse_callback);
     glfwSetScrollCallback(window, scroll_callback);
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
-    GLuint VAO, VBO;
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(vertex), vertex, GL_STATIC_DRAW);
-
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
+    glEnable(GL_DEPTH_TEST);
 
     GpuProgram shader("vertex.vert", "fragment.frag");
+
+    // Тут укажи путь к своей модели
+    // Например: "model.obj" если файл лежит рядом с exe
+    // Или: "models/model.obj" если лежит в папке models
+    Model myModel("model.obj");
 
     while (!glfwWindowShouldClose(window)) {
         float currentFrame = static_cast<float>(glfwGetTime());
@@ -158,10 +150,8 @@ int main() {
 
         processInput(window);
 
-        float time = static_cast<float>(glfwGetTime());
-
         glClearColor(0.5f, 0.2f, 0.7f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         glm::mat4 projection = glm::perspective(
             glm::radians(fov),
@@ -177,26 +167,28 @@ int main() {
         );
 
         glm::mat4 model = glm::mat4(1.0f);
+
+        // Масштаб модели. Если модель слишком большая или маленькая — меняй число.
+        model = glm::scale(model, glm::vec3(1.0f));
+
         glm::mat4 transform = glm::mat4(1.0f);
 
         shader.Use();
-        shader.SetUniform("u_time", time);
+
         shader.SetUniform("model", glm::value_ptr(model), false);
         shader.SetUniform("view", glm::value_ptr(view), false);
         shader.SetUniform("projection", glm::value_ptr(projection), false);
         shader.SetUniform("transform", glm::value_ptr(transform), false);
+
         shader.SetUniform("u_color", 0.7f, 1.0f, 0.3f);
 
-        glBindVertexArray(VAO);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, 12);
+        myModel.Draw();
 
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
-    glDeleteVertexArrays(1, &VAO);
-    glDeleteBuffers(1, &VBO);
-
     glfwTerminate();
+
     return 0;
 }
