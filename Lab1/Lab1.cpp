@@ -138,9 +138,6 @@ int main() {
 
     GpuProgram shader("vertex.vert", "fragment.frag");
 
-    // Тут укажи путь к своей модели
-    // Например: "model.obj" если файл лежит рядом с exe
-    // Или: "models/model.obj" если лежит в папке models
     Model myModel("model.obj");
 
     while (!glfwWindowShouldClose(window)) {
@@ -150,7 +147,7 @@ int main() {
 
         processInput(window);
 
-        glClearColor(0.5f, 0.2f, 0.7f, 1.0f);
+        glClearColor(0.25f, 0.25f, 0.25f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         glm::mat4 projection = glm::perspective(
@@ -167,11 +164,11 @@ int main() {
         );
 
         glm::mat4 model = glm::mat4(1.0f);
-
-        // Масштаб модели. Если модель слишком большая или маленькая — меняй число.
         model = glm::scale(model, glm::vec3(1.0f));
 
         glm::mat4 transform = glm::mat4(1.0f);
+
+        glm::vec3 lightPos = glm::vec3(1.5f, 1.5f, 2.0f);
 
         shader.Use();
 
@@ -180,7 +177,17 @@ int main() {
         shader.SetUniform("projection", glm::value_ptr(projection), false);
         shader.SetUniform("transform", glm::value_ptr(transform), false);
 
-        shader.SetUniform("u_color", 0.7f, 1.0f, 0.3f);
+        shader.SetUniform("viewPos", cameraPosition.x, cameraPosition.y, cameraPosition.z);
+
+        shader.SetUniform("light.position", lightPos.x, lightPos.y, lightPos.z);
+        shader.SetUniform("light.ambient", 0.2f, 0.2f, 0.2f);
+        shader.SetUniform("light.diffuse", 0.8f, 0.8f, 0.8f);
+        shader.SetUniform("light.specular", 1.0f, 1.0f, 1.0f);
+
+        shader.SetUniform("material.ambient", 0.45f, 0.20f, 0.08f);
+        shader.SetUniform("material.diffuse", 0.70f, 0.32f, 0.12f);
+        shader.SetUniform("material.specular", 0.50f, 0.50f, 0.50f);
+        shader.SetUniform("material.shininess", 32.0f);
 
         myModel.Draw();
 
